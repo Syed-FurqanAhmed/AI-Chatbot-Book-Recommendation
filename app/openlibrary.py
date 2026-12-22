@@ -60,6 +60,11 @@ class OpenLibraryEnricher:
             self._cache.move_to_end(key)
         return hit
 
+    def get_cached(self, book: BookRecord) -> OpenLibraryInfo | None:
+        """Return cached Open Library metadata for a book without making a network call."""
+        key = (book.title.strip().lower(), book.author.strip().lower())
+        return self._cache_get(key)
+
     def _cache_set(self, key: tuple[str, str], value: OpenLibraryInfo) -> None:
         self._cache[key] = value
         self._cache.move_to_end(key)

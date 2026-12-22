@@ -122,6 +122,11 @@ class GoogleBooksEnricher:
             self._cache.move_to_end(key)
         return hit
 
+    def get_cached(self, book: BookRecord) -> EnrichmentData | None:
+        """Return cached Google Books metadata for a book without making a network call."""
+        key = (book.title.strip().lower(), book.author.strip().lower())
+        return self._cache_get(key)
+
     def _cache_set(self, key: tuple[str, str], value: EnrichmentData) -> None:
         self._cache[key] = value
         self._cache.move_to_end(key)

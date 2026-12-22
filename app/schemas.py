@@ -54,11 +54,13 @@ class RetrievalHit(BaseModel):
 
 
 class ParsedPreferences(BaseModel):
-    """Structured preferences extracted by LLM call #1 (understand)."""
+    """Structured preferences and intent extracted by LLM call #1 (understand)."""
 
+    intent: Literal["recommend", "book_qa", "clarify"] = "recommend"
     search_text: str = ""
     genres: list[str] = Field(default_factory=list)
     similar_to: str | None = None
+    focus_books: list[str] = Field(default_factory=list)
     needs_clarification: bool = False
     clarifying_question: str | None = None
 

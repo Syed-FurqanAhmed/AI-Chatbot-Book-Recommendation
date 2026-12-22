@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
+from app.answer import answer_book_question, gather_catalog_context
 from app.config import Settings, get_settings
 from app.enrich import GoogleBooksEnricher
 from app.explain import explain_recommendations
@@ -322,6 +323,32 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONRes
             "What genre or mood are you in the mood for, or what's a book you've enjoyed recently?"
         )
         return ChatResponse(reply=question, clarifying_question=question, cards=[])
+
+    # 2b. Book Q&A / comparison mode (grounded against history + catalog context)
+    if preferences.intent == "book_qa":
+        context_books = await asyncio.to_thread(
+            gather_catalog_context,
+            book_index,
+            embedder,
+            messages=messages,
+            preferences=preferences,
+        )
+        try:
+            answer_text = await answer_book_question(
+                llm_client,
+                messages=messages,
+                context_books=context_books,
+                enricher=enricher,
+                open_library=open_library,
+            )
+        except LLMError:
+            return JSONResponse(
+                status_code=502,
+                content=ErrorResponse(
+                    error="I'm busy right now — please try again in a moment."
+                ).model_dump(),
+            )
+        return ChatResponse(reply=answer_text, clarifying_question=None, cards=[])
 
     # 3. Retrieve semantically from the local NumPy index (ONNX)
     merged_genres = _merge_genres(selected_genres, preferences.genres)

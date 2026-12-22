@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 
+from typing import Literal
+
 from app.llm import LLMClient, LLMError, extract_json_object
 from app.prompts import UNDERSTAND_SYSTEM_PROMPT
 from app.schemas import ChatMessage, ParsedPreferences
@@ -42,7 +44,26 @@ def _parse_preferences_json(raw: str) -> ParsedPreferences:
     raw_similar = data.get("similar_to")
     similar_to = str(raw_similar).strip() if isinstance(raw_similar, str) and raw_similar.strip() else None
 
-    needs_clarification = bool(data.get("needs_clarification", False))
+    raw_focus = data.get("focus_books")
+    focus_books: list[str] = []
+    if isinstance(raw_focus, list):
+        for item in raw_focus[:5]:
+            title = str(item).strip()
+            if title:
+                focus_books.append(title)
+
+    raw_intent = str(data.get("intent") or "").strip().lower()
+    raw_needs_clarification = bool(data.get("needs_clarification", False))
+
+    intent: Literal["recommend", "book_qa", "clarify"]
+    if raw_needs_clarification or raw_intent == "clarify":
+        intent = "clarify"
+    elif raw_intent == "book_qa":
+        intent = "book_qa"
+    else:
+        intent = "recommend"
+
+    needs_clarification = intent == "clarify"
     raw_q = data.get("clarifying_question")
     clarifying_question = str(raw_q).strip() if isinstance(raw_q, str) and raw_q.strip() else None
 
@@ -52,9 +73,11 @@ def _parse_preferences_json(raw: str) -> ParsedPreferences:
         )
 
     return ParsedPreferences(
+        intent=intent,
         search_text=search_text,
         genres=genres,
         similar_to=similar_to,
+        focus_books=focus_books,
         needs_clarification=needs_clarification,
         clarifying_question=clarifying_question if needs_clarification else None,
     )
@@ -117,6 +140,7 @@ async def understand_request(
         prefs.genres = merged
         # If the user clicked genre chips, don't block them with a clarifying question.
         if prefs.needs_clarification:
+            prefs.intent = "recommend"
             prefs.needs_clarification = False
             prefs.clarifying_question = None
             if not prefs.search_text:

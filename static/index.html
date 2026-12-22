@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Folio — Book Recommendation Chatbot</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5f54'/%3E%3Cpath d='M8 10.5A2.5 2.5 0 0 1 10.5 8H15a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2h-4.5A2.5 2.5 0 0 0 8 23.5zM24 10.5A2.5 2.5 0 0 0 21.5 8H17a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h4.5a2.5 2.5 0 0 1 2.5 2.5z' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -85,7 +86,7 @@
         <p class="welcome-eyebrow">Personalized recommendations, zero invented titles</p>
         <h2 class="welcome-heading">What would you like to read next?</h2>
         <p class="welcome-copy">
-          Describe a mood, topic, pace, or a book you already love. Every recommendation is matched from our curated 10k catalog and checked against Google Books for covers and links.
+          Describe a mood, compare picks (e.g. &ldquo;compare #1 and #2&rdquo;), or ask a book question. Every title is matched from our curated 10k catalog and checked against Google Books &amp; Open Library.
         </p>
         <div class="starter-grid">
           <button class="starter-btn" type="button" data-prompt="A cozy, lighthearted fantasy read for a long flight">
@@ -114,12 +115,12 @@
           class="composer-input"
           rows="1"
           maxlength="500"
-          placeholder="Ask for a book, mood, or follow-up like “more like #2, shorter”..."
+          placeholder="Ask for a book, compare picks (“compare #1 and #2”), or ask a book question..."
         ></textarea>
         <div class="composer-meta">
           <span id="char-count" class="char-count">0/500</span>
           <button id="send-btn" class="send-btn" type="submit" aria-label="Send message">
-            <span>Recommend</span>
+            <span>Send</span>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12h14"></path>
               <path d="m13 5 7 7-7 7"></path>
