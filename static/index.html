@@ -4,144 +4,215 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Folio — Book Recommendation Chatbot</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5f54'/%3E%3Cpath d='M8 10.5A2.5 2.5 0 0 1 10.5 8H15a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2h-4.5A2.5 2.5 0 0 0 8 23.5zM24 10.5A2.5 2.5 0 0 0 21.5 8H17a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h4.5a2.5 2.5 0 0 1 2.5 2.5z' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f1d1a'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='19' font-weight='700' fill='%23faf8f4'%3EF%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a2 2 0 0 1 2 2v15a2 2 0 0 0-2-2H4.5A2.5 2.5 0 0 0 2 20.5z"></path>
-            <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a2 2 0 0 0-2 2v15a2 2 0 0 1 2-2h6.5a2.5 2.5 0 0 1 2.5 2.5z"></path>
-          </svg>
-        </div>
-        <div>
-          <h1 class="brand-title">Folio</h1>
-          <p class="brand-subtitle">Conversational Book Finder</p>
-        </div>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="site-brand">
+        <span class="site-logo" aria-hidden="true">F</span>
+        <span class="site-brand-name">Folio Book Chatbot.</span>
       </div>
-      <div class="topbar-actions">
-        <span class="catalog-pill">9,800 Real Books</span>
-        <button id="saved-btn" class="ghost-btn saved-trigger" type="button" aria-expanded="false" aria-controls="saved-drawer">
+      <div class="site-header-right">
+        <span class="desk-label">READING DESK</span>
+        <span class="status-pill"><span class="status-dot" aria-hidden="true"></span>API &amp; 9,800 books ready</span>
+        <button id="saved-btn" class="ghost-btn mobile-saved-btn" type="button" aria-expanded="false" aria-controls="saved-drawer">
           Saved<span id="saved-count-badge" class="saved-count" hidden>0</span>
         </button>
-        <button id="new-chat-btn" class="ghost-btn" type="button">New chat</button>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <section class="filters-panel" aria-label="Genre and catalog filters">
-      <div class="chips-row">
-        <div id="genre-chips" class="chips-list" role="group" aria-label="Genre quick picks"></div>
-        <button id="toggle-filters-btn" class="filter-toggle-btn" type="button" aria-expanded="false" aria-controls="extra-filters">
-          Filters<span id="filter-count-badge" class="filter-count" hidden>0</span>
-        </button>
-      </div>
-
-      <div id="extra-filters" class="extra-filters" hidden>
-        <div class="filter-field">
-          <label for="filter-min-year">Year from</label>
-          <input id="filter-min-year" type="number" min="1000" max="2100" placeholder="e.g. 2000" inputmode="numeric" />
+  <div class="workspace-shell">
+    <!-- Left main workspace card -->
+    <main class="workspace-main">
+      <div class="workspace-top">
+        <div class="workspace-intro">
+          <p class="eyebrow">Your Personal Bookshelf</p>
+          <h1 class="hero-title">Find better books.</h1>
+          <p class="hero-subtitle">Search 9,800 real books and follow grounded recommendations.</p>
         </div>
-        <div class="filter-field">
-          <label for="filter-max-year">Year to</label>
-          <input id="filter-max-year" type="number" min="1000" max="2100" placeholder="e.g. 2025" inputmode="numeric" />
-        </div>
-        <div class="filter-field">
-          <label for="filter-language">Language</label>
-          <select id="filter-language">
-            <option value="">Any language</option>
-            <option value="en">English</option>
-            <option value="fr">French</option>
-            <option value="es">Spanish</option>
-            <option value="de">German</option>
-            <option value="hi">Hindi</option>
-            <option value="ja">Japanese</option>
-          </select>
-        </div>
-        <div class="filter-field">
-          <label for="filter-max-pages">Length</label>
-          <select id="filter-max-pages">
-            <option value="">Any length</option>
-            <option value="250">Short (≤ 250 pp)</option>
-            <option value="450">Medium (≤ 450 pp)</option>
-            <option value="800">Long (≤ 800 pp)</option>
-          </select>
-        </div>
-        <label class="checkbox-field" for="filter-available-only">
-          <input id="filter-available-only" type="checkbox" />
-          <span>Available / preview only</span>
-        </label>
-        <label class="checkbox-field" for="filter-free-borrow-only">
-          <input id="filter-free-borrow-only" type="checkbox" />
-          <span>Free borrow / public only</span>
-        </label>
-        <button id="clear-filters-btn" class="text-link-btn" type="button">Clear all</button>
-      </div>
-    </section>
-
-    <main id="chat-scroll" class="chat-scroll" aria-live="polite">
-      <div id="welcome-panel" class="welcome-panel">
-        <p class="welcome-eyebrow">Personalized recommendations, zero invented titles</p>
-        <h2 class="welcome-heading">What would you like to read next?</h2>
-        <p class="welcome-copy">
-          Describe a mood, compare picks (e.g. &ldquo;compare #1 and #2&rdquo;), or ask a book question. Every title is matched from our curated 10k catalog and checked against Google Books &amp; Open Library.
-        </p>
-        <div class="starter-grid">
-          <button class="starter-btn" type="button" data-prompt="A cozy, lighthearted fantasy read for a long flight">
-            Cozy fantasy for a long flight
-          </button>
-          <button class="starter-btn" type="button" data-prompt="Something practical about building better habits and focus">
-            Building better habits &amp; focus
-          </button>
-          <button class="starter-btn" type="button" data-prompt="A gripping mystery or thriller with a twist ending">
-            Gripping mystery with a twist
-          </button>
-          <button class="starter-btn" type="button" data-prompt="Thoughtful science fiction set in deep space">
-            Thoughtful deep-space sci-fi
-          </button>
+        <div class="workspace-actions">
+          <button id="export-chat-btn" class="text-action-btn" type="button">Export chat</button>
+          <button id="new-chat-btn" class="outline-btn" type="button">+ New chat</button>
         </div>
       </div>
 
-      <div id="messages" class="messages"></div>
+      <div class="capability-dots" aria-label="System highlights">
+        <span><i class="dot" aria-hidden="true"></i>Semantic book search</span>
+        <span><i class="dot" aria-hidden="true"></i>Source-backed answers</span>
+        <span><i class="dot" aria-hidden="true"></i>Safety checked</span>
+      </div>
+
+      <div class="workspace-divider"></div>
+
+      <section id="chat-scroll" class="chat-body" aria-live="polite">
+        <div id="welcome-panel" class="welcome-panel">
+          <div class="welcome-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a2 2 0 0 1 2 2v15a2 2 0 0 0-2-2H4.5A2.5 2.5 0 0 0 2 20.5z"></path>
+              <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a2 2 0 0 0-2 2v15a2 2 0 0 1 2-2h6.5a2.5 2.5 0 0 1 2.5 2.5z"></path>
+            </svg>
+          </div>
+          <p class="welcome-eyebrow">A clearer way to read</p>
+          <h2 class="welcome-heading">What are you looking to read?</h2>
+          <p class="welcome-copy">
+            Ask for a mood, compare picks (e.g. &ldquo;compare #1 and #2&rdquo;), or ask about any book. Every title is verified against our catalog, Google Books, and Open Library.
+          </p>
+          <div class="starter-grid">
+            <button class="starter-btn" type="button" data-prompt="A cozy, lighthearted fantasy read for a long flight">
+              <span>Cozy fantasy for a long flight</span>
+              <span class="starter-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="starter-btn" type="button" data-prompt="How is Agatha Christie's Murder on the Orient Express?">
+              <span>How is Murder on the Orient Express?</span>
+              <span class="starter-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="starter-btn" type="button" data-prompt="Something practical about building better habits and focus">
+              <span>Build better habits &amp; focus</span>
+              <span class="starter-arrow" aria-hidden="true">↗</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="messages" class="messages"></div>
+      </section>
+
+      <div class="composer-area">
+        <div class="chips-bar" aria-label="Genre quick picks">
+          <div id="genre-chips" class="chips-list" role="group" aria-label="Genre filter chips"></div>
+        </div>
+
+        <div id="extra-filters" class="extra-filters" hidden>
+          <div class="filter-field">
+            <label for="filter-min-year">Year from</label>
+            <input id="filter-min-year" type="number" min="1000" max="2100" placeholder="e.g. 2000" inputmode="numeric" />
+          </div>
+          <div class="filter-field">
+            <label for="filter-max-year">Year to</label>
+            <input id="filter-max-year" type="number" min="1000" max="2100" placeholder="e.g. 2025" inputmode="numeric" />
+          </div>
+          <div class="filter-field">
+            <label for="filter-language">Language</label>
+            <select id="filter-language">
+              <option value="">Any language</option>
+              <option value="en">English</option>
+              <option value="fr">French</option>
+              <option value="es">Spanish</option>
+              <option value="de">German</option>
+              <option value="hi">Hindi</option>
+              <option value="ja">Japanese</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filter-max-pages">Length</label>
+            <select id="filter-max-pages">
+              <option value="">Any length</option>
+              <option value="250">Short (≤ 250 pp)</option>
+              <option value="450">Medium (≤ 450 pp)</option>
+              <option value="800">Long (≤ 800 pp)</option>
+            </select>
+          </div>
+          <label class="checkbox-field" for="filter-available-only">
+            <input id="filter-available-only" type="checkbox" />
+            <span>Available / preview only</span>
+          </label>
+          <label class="checkbox-field" for="filter-free-borrow-only">
+            <input id="filter-free-borrow-only" type="checkbox" />
+            <span>Free borrow / public only</span>
+          </label>
+          <button id="clear-filters-btn" class="text-link-btn" type="button">Clear all</button>
+        </div>
+
+        <form id="chat-form" class="composer-card">
+          <label class="sr-only" for="chat-input">Ask for a book recommendation or question</label>
+          <textarea
+            id="chat-input"
+            class="composer-input"
+            rows="2"
+            maxlength="500"
+            placeholder="Ask for a book mood, compare #1 and #2, or ask about any title..."
+          ></textarea>
+          <div class="composer-toolbar">
+            <div class="composer-tools">
+              <button id="toggle-filters-btn" class="tool-btn" type="button" aria-expanded="false" aria-controls="extra-filters">
+                <span>Filters</span>
+                <span id="filter-count-badge" class="filter-count" hidden>0</span>
+              </button>
+              <span id="char-count" class="char-count">0/500</span>
+            </div>
+            <button id="send-btn" class="send-btn" type="submit" aria-label="Send message">
+              <span>Send</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 19V5"></path>
+                <path d="m5 12 7-7 7 7"></path>
+              </svg>
+            </button>
+          </div>
+        </form>
+
+        <div class="composer-footnote">
+          <span>Catalog: Best Books (10k) Multi-Genre Data (Kaggle, ishikajohari)</span>
+          <span>Real catalog titles · Google Books &amp; Open Library</span>
+        </div>
+      </div>
     </main>
 
-    <footer class="composer-shell">
-      <form id="chat-form" class="composer-form">
-        <label class="sr-only" for="chat-input">Ask for a book recommendation</label>
-        <textarea
-          id="chat-input"
-          class="composer-input"
-          rows="1"
-          maxlength="500"
-          placeholder="Ask for a book, compare picks (“compare #1 and #2”), or ask a book question..."
-        ></textarea>
-        <div class="composer-meta">
-          <span id="char-count" class="char-count">0/500</span>
-          <button id="send-btn" class="send-btn" type="submit" aria-label="Send message">
-            <span>Send</span>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 12h14"></path>
-              <path d="m13 5 7 7-7 7"></path>
-            </svg>
-          </button>
+    <!-- Right sidebar column -->
+    <aside class="workspace-sidebar" aria-label="Library, sources, and capabilities">
+      <section class="side-card">
+        <div class="side-card-header">
+          <div>
+            <p class="side-eyebrow">Reading List</p>
+            <h2 class="side-title">Your library</h2>
+          </div>
+          <span id="sidebar-saved-count" class="count-pill terracotta">0</span>
         </div>
-      </form>
-      <p class="attribution">
-        Catalog data: Best Books (10k) Multi-Genre Data (Kaggle, ishikajohari) · Links &amp; covers: Google Books &amp; Open Library · Anonymous session, saved list stored only in your browser.
-      </p>
-    </footer>
+        <p class="side-description">
+          Save any book card to keep your personal reading list stored locally in this browser.
+        </p>
+        <div id="sidebar-saved-list" class="sidebar-saved-list"></div>
+        <button id="sidebar-clear-saved-btn" class="side-subtle-action" type="button" hidden>Clear saved books</button>
+      </section>
+
+      <section class="side-card">
+        <div class="side-card-header">
+          <div>
+            <p class="side-eyebrow">Evidence</p>
+            <h2 class="side-title">Sources</h2>
+          </div>
+          <span id="sidebar-sources-count" class="count-pill sage">0</span>
+        </div>
+        <div id="sidebar-sources-list" class="sidebar-sources-list">
+          <div class="sources-empty">
+            <span class="sources-empty-icon" aria-hidden="true">↗</span>
+            <p>Matched catalog books and verified links will appear here with your answer.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="side-card">
+        <p class="side-eyebrow built-eyebrow">Built for reading</p>
+        <ol class="feature-index">
+          <li><span>01</span>Semantic retrieval (ONNX)</li>
+          <li><span>02</span>Google Books &amp; Open Library</li>
+          <li><span>03</span>Grounded book_id answers</li>
+          <li><span>04</span>Prompt Guard 2 safety check</li>
+        </ol>
+      </section>
+    </aside>
   </div>
 
+  <!-- Slide-over Saved Books drawer (kept for mobile access & accessibility) -->
   <div id="saved-backdrop" class="drawer-backdrop" hidden></div>
   <aside id="saved-drawer" class="saved-drawer" role="dialog" aria-modal="true" aria-labelledby="saved-drawer-title" hidden>
     <div class="drawer-header">
       <div>
-        <h2 id="saved-drawer-title" class="drawer-title">Saved Books</h2>
+        <h2 id="saved-drawer-title" class="drawer-title">Your library</h2>
         <p class="drawer-subtitle">Stored locally in this browser only</p>
       </div>
-      <button id="close-saved-btn" class="ghost-btn" type="button" aria-label="Close saved books">Close</button>
+      <button id="close-saved-btn" class="outline-btn" type="button" aria-label="Close saved books">Close</button>
     </div>
     <div id="saved-list" class="saved-list"></div>
     <div class="drawer-footer">

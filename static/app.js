@@ -49,6 +49,16 @@
   const elSavedList = document.getElementById("saved-list");
   const elClearSaved = document.getElementById("clear-saved-btn");
 
+  const elSidebarSavedList = document.getElementById("sidebar-saved-list");
+  const elSidebarSavedCount = document.getElementById("sidebar-saved-count");
+  const elSidebarClearSaved = document.getElementById("sidebar-clear-saved-btn");
+  const elSidebarSourcesList = document.getElementById("sidebar-sources-list");
+  const elSidebarSourcesCount = document.getElementById("sidebar-sources-count");
+  const elExportChat = document.getElementById("export-chat-btn");
+
+  /** @type {Array<{role: string, text: string}>} */
+  let transcriptLog = [];
+
   function isSafeHttpsUrl(value) {
     if (typeof value !== "string") return false;
     try {
@@ -104,6 +114,137 @@
     elSavedCount.hidden = count === 0;
     elSavedCount.textContent = String(count);
     elClearSaved.hidden = count === 0;
+    if (elSidebarSavedCount) elSidebarSavedCount.textContent = String(count);
+    if (elSidebarClearSaved) elSidebarClearSaved.hidden = count === 0;
+    renderSidebarLibrary();
+  }
+
+  function renderSidebarLibrary() {
+    if (!elSidebarSavedList) return;
+    elSidebarSavedList.textContent = "";
+    if (savedBooks.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "library-empty";
+      empty.textContent = "Click Save on any book card to keep it here.";
+      elSidebarSavedList.appendChild(empty);
+      return;
+    }
+    for (const item of savedBooks) {
+      const row = document.createElement("div");
+      row.className = "side-item";
+
+      const title = document.createElement("h3");
+      title.className = "side-item-title";
+      title.textContent = item.title || "Untitled";
+      row.appendChild(title);
+
+      const sub = document.createElement("p");
+      sub.className = "side-item-sub";
+      sub.textContent = `by ${item.author || "Unknown"}`;
+      row.appendChild(sub);
+
+      const links = document.createElement("div");
+      links.className = "side-item-links";
+      if (isSafeHttpsUrl(item.borrow_url)) {
+        const ol = document.createElement("a");
+        ol.href = item.borrow_url;
+        ol.target = "_blank";
+        ol.rel = "noopener noreferrer";
+        ol.textContent = "Open Library ↗";
+        links.appendChild(ol);
+      }
+      if (isSafeHttpsUrl(item.link)) {
+        const gb = document.createElement("a");
+        gb.href = item.link;
+        gb.target = "_blank";
+        gb.rel = "noopener noreferrer";
+        gb.textContent = "Google Books ↗";
+        links.appendChild(gb);
+      }
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "side-item-remove";
+      remove.textContent = "Remove";
+      remove.addEventListener("click", () => {
+        const targetKey = bookKey(item);
+        savedBooks = savedBooks.filter((b) => bookKey(b) !== targetKey);
+        persistSavedBooks();
+        updateSavedBadge();
+        renderSavedDrawer();
+        syncSaveButtons();
+      });
+      links.appendChild(remove);
+      row.appendChild(links);
+      elSidebarSavedList.appendChild(row);
+    }
+  }
+
+  function renderSidebarSources(cards) {
+    if (!elSidebarSourcesList || !elSidebarSourcesCount) return;
+    elSidebarSourcesList.textContent = "";
+    const list = Array.isArray(cards) ? cards : [];
+    elSidebarSourcesCount.textContent = String(list.length);
+    if (list.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "sources-empty";
+      const icon = document.createElement("span");
+      icon.className = "sources-empty-icon";
+      icon.textContent = "↗";
+      const text = document.createElement("p");
+      text.textContent = "Matched catalog books and verified links will appear here with your answer.";
+      empty.appendChild(icon);
+      empty.appendChild(text);
+      elSidebarSourcesList.appendChild(empty);
+      return;
+    }
+    list.forEach((card, idx) => {
+      const row = document.createElement("div");
+      row.className = "side-item";
+      const title = document.createElement("h3");
+      title.className = "side-item-title";
+      title.textContent = `#${idx + 1} ${card.title}`;
+      row.appendChild(title);
+      const sub = document.createElement("p");
+      sub.className = "side-item-sub";
+      sub.textContent = `by ${card.author}`;
+      row.appendChild(sub);
+      const links = document.createElement("div");
+      links.className = "side-item-links";
+      if (isSafeHttpsUrl(card.borrow_url)) {
+        const ol = document.createElement("a");
+        ol.href = card.borrow_url;
+        ol.target = "_blank";
+        ol.rel = "noopener noreferrer";
+        ol.textContent = card.borrow_status === "public" ? "Read free ↗" : "Borrow free ↗";
+        links.appendChild(ol);
+      }
+      if (isSafeHttpsUrl(card.link)) {
+        const gb = document.createElement("a");
+        gb.href = card.link;
+        gb.target = "_blank";
+        gb.rel = "noopener noreferrer";
+        gb.textContent = "Google Books ↗";
+        links.appendChild(gb);
+      }
+      if (links.childNodes.length > 0) row.appendChild(links);
+      elSidebarSourcesList.appendChild(row);
+    });
+  }
+
+  function exportTranscript() {
+    if (transcriptLog.length === 0) return;
+    const content = transcriptLog
+      .map((entry) => `${entry.role === "user" ? "You" : "Folio"}:\n${entry.text}`)
+      .join("\n\n---\n\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "folio-chat-export.txt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   function renderSavedDrawer() {
@@ -569,6 +710,9 @@
       const cards = Array.isArray(payload.cards) ? payload.cards : [];
 
       appendAssistantResponse(reply, cards, false);
+      transcriptLog.push({ role: "user", text });
+      transcriptLog.push({ role: "assistant", text: formatAssistantHistory(reply, cards) });
+      if (cards.length > 0) renderSidebarSources(cards);
 
       conversation.push(userMsg);
       conversation.push({
@@ -591,9 +735,11 @@
 
   function resetChat() {
     conversation = [];
+    transcriptLog = [];
     elMessages.textContent = "";
     elWelcome.hidden = false;
     elInput.value = "";
+    renderSidebarSources([]);
     updateCharCount();
     autoResizeInput();
     elInput.focus();
@@ -617,6 +763,7 @@
   });
 
   elNewChat.addEventListener("click", resetChat);
+  if (elExportChat) elExportChat.addEventListener("click", exportTranscript);
   elSavedBtn.addEventListener("click", openSavedDrawer);
   elCloseSaved.addEventListener("click", closeSavedDrawer);
   elSavedBackdrop.addEventListener("click", closeSavedDrawer);
@@ -627,6 +774,15 @@
     renderSavedDrawer();
     syncSaveButtons();
   });
+  if (elSidebarClearSaved) {
+    elSidebarClearSaved.addEventListener("click", () => {
+      savedBooks = [];
+      persistSavedBooks();
+      updateSavedBadge();
+      renderSavedDrawer();
+      syncSaveButtons();
+    });
+  }
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !elSavedDrawer.hidden) {
