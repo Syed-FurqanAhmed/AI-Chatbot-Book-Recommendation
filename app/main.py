@@ -20,6 +20,8 @@ from app.enrich import GoogleBooksEnricher
 from app.explain import explain_recommendations
 from app.guard import RateLimiter, get_client_ip, validate_and_trim_messages
 from app.llm import LLMClient, LLMError
+from app.moderation import PromptGuardChecker
+from app.openlibrary import OpenLibraryEnricher
 from app.retrieve import BookIndex, OnnxEmbedder, retrieve_books
 from app.schemas import (
     BookCard,
@@ -30,6 +32,7 @@ from app.schemas import (
     ErrorResponse,
     GenresResponse,
     HealthResponse,
+    OpenLibraryInfo,
     RetrievalHit,
 )
 from app.understand import understand_request
@@ -85,14 +88,21 @@ def _has_post_enrichment_filters(filters: ChatFilters | None) -> bool:
             bool(filters.language and filters.language.strip()),
             filters.max_pages is not None,
             filters.available_only,
+            filters.free_borrow_only,
         ]
     )
 
 
-def _passes_filters(enrichment: EnrichmentData, filters: ChatFilters | None) -> bool:
+def _passes_filters(
+    enrichment: EnrichmentData,
+    ol_info: OpenLibraryInfo,
+    filters: ChatFilters | None,
+) -> bool:
     if filters is None:
         return True
     if filters.available_only and enrichment.availability == "unknown":
+        return False
+    if filters.free_borrow_only and ol_info.borrow_status == "none":
         return False
     if filters.min_year is not None:
         if enrichment.published_year is None or enrichment.published_year < filters.min_year:
@@ -124,7 +134,7 @@ def _merge_genres(primary: list[str], secondary: list[str]) -> list[str]:
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-    """Initialize settings, rate limiter, retrieval index, LLM client, and enricher."""
+    """Initialize settings, rate limiter, safety guard, retrieval index, LLM client, and enrichers."""
     settings: Settings = get_settings()
     application.state.settings = settings
     application.state.rate_limiter = RateLimiter(
@@ -141,9 +151,20 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         fallback_model=settings.llm_fallback_model,
         timeout_s=settings.llm_timeout_s,
     )
+    application.state.prompt_guard = PromptGuardChecker(
+        enabled=settings.moderation_enabled,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key,
+        model=settings.moderation_model,
+        threshold=settings.moderation_threshold,
+    )
     application.state.enricher = GoogleBooksEnricher(
         api_key=settings.google_books_api_key,
         timeout_s=settings.google_books_timeout_s,
+    )
+    application.state.open_library = OpenLibraryEnricher(
+        enabled=settings.open_library_enabled,
+        timeout_s=settings.open_library_timeout_s,
     )
     application.state.embedder = OnnxEmbedder(
         model_name=settings.embedding_model,
@@ -163,7 +184,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Book Recommendation Chatbot",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -212,11 +233,13 @@ async def list_genres(request: Request) -> GenresResponse:
     },
 )
 async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONResponse:
-    """Run the 6-stage recommendation pipeline: Guard → Understand → Retrieve → Enrich → Explain → Respond."""
+    """Run the pipeline: Guard → Moderation (OF4) → Understand → Retrieve → Enrich (+OF1) → Explain."""
     settings: Settings = request.app.state.settings
     rate_limiter: RateLimiter = request.app.state.rate_limiter
     llm_client: LLMClient = request.app.state.llm_client
+    prompt_guard: PromptGuardChecker | None = getattr(request.app.state, "prompt_guard", None)
     enricher: GoogleBooksEnricher = request.app.state.enricher
+    open_library: OpenLibraryEnricher | None = getattr(request.app.state, "open_library", None)
     book_index: BookIndex | None = request.app.state.book_index
     embedder = request.app.state.embedder
 
@@ -267,6 +290,16 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONRes
             ).model_dump(),
         )
 
+    # 1b. Optional prompt-guard safety check (OF4)
+    latest_user_text = messages[-1].content
+    if prompt_guard is not None:
+        mod_result = await prompt_guard.check(latest_user_text)
+        if not mod_result.allowed:
+            msg = mod_result.reason or (
+                "I can only help with book recommendations. What kind of book are you looking for?"
+            )
+            return ChatResponse(reply=msg, clarifying_question=msg, cards=[])
+
     selected_genres = list(filters.genres) if filters else []
 
     # 2. Understand (LLM #1)
@@ -290,7 +323,7 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONRes
         )
         return ChatResponse(reply=question, clarifying_question=question, cards=[])
 
-    # 3. Retrieve semantically from the local NumPy index
+    # 3. Retrieve semantically from the local NumPy index (ONNX)
     merged_genres = _merge_genres(selected_genres, preferences.genres)
     has_extra_filters = _has_post_enrichment_filters(filters)
     enrich_pool_size = min(10, settings.top_k_candidates) if has_extra_filters else settings.top_k_results
@@ -317,15 +350,26 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONRes
             cards=[],
         )
 
-    # 4. Enrich candidates in parallel via Google Books
+    # 4. Enrich candidates in parallel via Google Books + Open Library (OF1)
     candidate_books = [hit.book for hit in hits]
-    enrichments = await enricher.enrich_many(candidate_books)
+    if open_library is not None:
+        enrichments, ol_results = await asyncio.gather(
+            enricher.enrich_many(candidate_books),
+            open_library.lookup_many(candidate_books),
+        )
+    else:
+        enrichments = await enricher.enrich_many(candidate_books)
+        ol_results = {}
 
     if has_extra_filters:
         filtered_books = [
             book
             for book in candidate_books
-            if _passes_filters(enrichments.get(book.book_id, EnrichmentData()), filters)
+            if _passes_filters(
+                enrichments.get(book.book_id, EnrichmentData()),
+                ol_results.get(book.book_id, OpenLibraryInfo()),
+                filters,
+            )
         ]
         if not filtered_books:
             return ChatResponse(
@@ -341,7 +385,6 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONRes
         final_books = candidate_books[: settings.top_k_results]
 
     # 5. Explain (LLM #2 — strictly grounded by book_id)
-    latest_user_text = messages[-1].content
     reply, reasons = await explain_recommendations(
         llm_client,
         user_request=latest_user_text,
@@ -349,10 +392,11 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONRes
         preferences=preferences,
     )
 
-    # 6. Respond with real dataset cards enriched by Google Books
+    # 6. Respond with real dataset cards enriched by Google Books + Open Library
     cards: list[BookCard] = []
     for book in final_books:
         info = enrichments.get(book.book_id, EnrichmentData())
+        ol_info = ol_results.get(book.book_id, OpenLibraryInfo())
         cards.append(
             BookCard(
                 title=book.title,
@@ -365,6 +409,8 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONRes
                 published_year=info.published_year,
                 language=info.language,
                 page_count=info.page_count,
+                borrow_status=ol_info.borrow_status,
+                borrow_url=ol_info.borrow_url,
             )
         )
 

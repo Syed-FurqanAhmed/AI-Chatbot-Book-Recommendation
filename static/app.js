@@ -3,6 +3,8 @@
 
   const MAX_HISTORY_TO_SEND = 8;
   const MAX_SELECTED_GENRES = 5;
+  const SAVED_STORAGE_KEY = "folio_saved_books_v1";
+  const MAX_SAVED_BOOKS = 100;
 
   const AVAILABILITY_LABELS = {
     buy: "Available to buy",
@@ -15,6 +17,8 @@
   let conversation = [];
   /** @type {Set<string>} */
   const selectedGenres = new Set();
+  /** @type {Array<Record<string, any>>} */
+  let savedBooks = loadSavedBooks();
   let isBusy = false;
 
   const elMessages = document.getElementById("messages");
@@ -35,6 +39,15 @@
   const elLanguage = document.getElementById("filter-language");
   const elMaxPages = document.getElementById("filter-max-pages");
   const elAvailableOnly = document.getElementById("filter-available-only");
+  const elFreeBorrowOnly = document.getElementById("filter-free-borrow-only");
+
+  const elSavedBtn = document.getElementById("saved-btn");
+  const elSavedCount = document.getElementById("saved-count-badge");
+  const elSavedDrawer = document.getElementById("saved-drawer");
+  const elSavedBackdrop = document.getElementById("saved-backdrop");
+  const elCloseSaved = document.getElementById("close-saved-btn");
+  const elSavedList = document.getElementById("saved-list");
+  const elClearSaved = document.getElementById("clear-saved-btn");
 
   function isSafeHttpsUrl(value) {
     if (typeof value !== "string") return false;
@@ -44,6 +57,162 @@
     } catch {
       return false;
     }
+  }
+
+  function bookKey(card) {
+    const title = String(card.title || "").trim().toLowerCase();
+    const author = String(card.author || "").trim().toLowerCase();
+    return `${title}::${author}`;
+  }
+
+  function loadSavedBooks() {
+    try {
+      const raw = window.localStorage.getItem(SAVED_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.slice(0, MAX_SAVED_BOOKS) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function persistSavedBooks() {
+    try {
+      window.localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(savedBooks));
+    } catch {
+      // Ignore storage quota or private-mode errors safely.
+    }
+  }
+
+  function isBookSaved(card) {
+    const key = bookKey(card);
+    return savedBooks.some((item) => bookKey(item) === key);
+  }
+
+  function syncSaveButtons() {
+    for (const btn of document.querySelectorAll(".save-book-btn")) {
+      const key = btn.getAttribute("data-book-key") || "";
+      const active = savedBooks.some((item) => bookKey(item) === key);
+      btn.classList.toggle("saved", active);
+      btn.setAttribute("aria-pressed", String(active));
+      btn.textContent = active ? "Saved ★" : "Save";
+    }
+  }
+
+  function updateSavedBadge() {
+    const count = savedBooks.length;
+    elSavedCount.hidden = count === 0;
+    elSavedCount.textContent = String(count);
+    elClearSaved.hidden = count === 0;
+  }
+
+  function renderSavedDrawer() {
+    elSavedList.textContent = "";
+    if (savedBooks.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "saved-empty";
+      empty.textContent =
+        "No saved books yet. Click Save on any recommendation card to build your reading list.";
+      elSavedList.appendChild(empty);
+      return;
+    }
+
+    for (const item of savedBooks) {
+      const box = document.createElement("article");
+      box.className = "saved-item";
+
+      const title = document.createElement("h3");
+      title.className = "saved-item-title";
+      title.textContent = item.title || "Untitled";
+      box.appendChild(title);
+
+      const author = document.createElement("p");
+      author.className = "saved-item-author";
+      author.textContent = `by ${item.author || "Unknown"}`;
+      box.appendChild(author);
+
+      if (item.why) {
+        const why = document.createElement("p");
+        why.className = "saved-item-why";
+        why.textContent = item.why;
+        box.appendChild(why);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "saved-item-actions";
+
+      if (isSafeHttpsUrl(item.borrow_url)) {
+        const ol = document.createElement("a");
+        ol.className = "openlib-link-btn";
+        ol.href = item.borrow_url;
+        ol.target = "_blank";
+        ol.rel = "noopener noreferrer";
+        ol.textContent = item.borrow_status === "public" ? "Read free ↗" : "Borrow free ↗";
+        actions.appendChild(ol);
+      }
+
+      if (isSafeHttpsUrl(item.link)) {
+        const gb = document.createElement("a");
+        gb.className = "external-link-btn";
+        gb.href = item.link;
+        gb.target = "_blank";
+        gb.rel = "noopener noreferrer";
+        gb.textContent = "Google Books ↗";
+        actions.appendChild(gb);
+      }
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "saved-remove-btn";
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", () => {
+        const targetKey = bookKey(item);
+        savedBooks = savedBooks.filter((b) => bookKey(b) !== targetKey);
+        persistSavedBooks();
+        updateSavedBadge();
+        renderSavedDrawer();
+        syncSaveButtons();
+      });
+      actions.appendChild(removeBtn);
+
+      box.appendChild(actions);
+      elSavedList.appendChild(box);
+    }
+  }
+
+  function toggleSavedBook(card) {
+    const key = bookKey(card);
+    if (isBookSaved(card)) {
+      savedBooks = savedBooks.filter((item) => bookKey(item) !== key);
+    } else {
+      const entry = {
+        title: String(card.title || ""),
+        author: String(card.author || ""),
+        why: String(card.why || ""),
+        link: isSafeHttpsUrl(card.link) ? card.link : null,
+        borrow_status: card.borrow_status || "none",
+        borrow_url: isSafeHttpsUrl(card.borrow_url) ? card.borrow_url : null,
+      };
+      savedBooks = [entry, ...savedBooks].slice(0, MAX_SAVED_BOOKS);
+    }
+    persistSavedBooks();
+    updateSavedBadge();
+    renderSavedDrawer();
+    syncSaveButtons();
+  }
+
+  function openSavedDrawer() {
+    renderSavedDrawer();
+    elSavedDrawer.hidden = false;
+    elSavedBackdrop.hidden = false;
+    elSavedBtn.setAttribute("aria-expanded", "true");
+    elCloseSaved.focus();
+  }
+
+  function closeSavedDrawer() {
+    elSavedDrawer.hidden = true;
+    elSavedBackdrop.hidden = true;
+    elSavedBtn.setAttribute("aria-expanded", "false");
   }
 
   function updateCharCount() {
@@ -63,6 +232,7 @@
     const maxPages = elMaxPages.value.trim() ? Number.parseInt(elMaxPages.value, 10) : null;
     const language = elLanguage.value.trim() || null;
     const availableOnly = Boolean(elAvailableOnly.checked);
+    const freeBorrowOnly = Boolean(elFreeBorrowOnly.checked);
     const genres = Array.from(selectedGenres);
 
     return {
@@ -72,6 +242,7 @@
       language,
       max_pages: Number.isFinite(maxPages) ? maxPages : null,
       available_only: availableOnly,
+      free_borrow_only: freeBorrowOnly,
     };
   }
 
@@ -83,7 +254,8 @@
       (f.max_year ? 1 : 0) +
       (f.language ? 1 : 0) +
       (f.max_pages ? 1 : 0) +
-      (f.available_only ? 1 : 0);
+      (f.available_only ? 1 : 0) +
+      (f.free_borrow_only ? 1 : 0);
 
     elFilterBadge.hidden = count === 0;
     elFilterBadge.textContent = String(count);
@@ -223,6 +395,16 @@
     const actions = document.createElement("div");
     actions.className = "card-actions";
 
+    const saved = isBookSaved(card);
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = saved ? "save-book-btn saved" : "save-book-btn";
+    saveBtn.setAttribute("data-book-key", bookKey(card));
+    saveBtn.setAttribute("aria-pressed", String(saved));
+    saveBtn.textContent = saved ? "Saved ★" : "Save";
+    saveBtn.addEventListener("click", () => toggleSavedBook(card));
+    actions.appendChild(saveBtn);
+
     const moreLike = document.createElement("button");
     moreLike.type = "button";
     moreLike.className = "more-like-btn";
@@ -232,6 +414,16 @@
       submitMessage(`Recommend books similar to "${card.title}" by ${card.author}`);
     });
     actions.appendChild(moreLike);
+
+    if (isSafeHttpsUrl(card.borrow_url)) {
+      const olLink = document.createElement("a");
+      olLink.className = "openlib-link-btn";
+      olLink.href = card.borrow_url;
+      olLink.target = "_blank";
+      olLink.rel = "noopener noreferrer";
+      olLink.textContent = card.borrow_status === "public" ? "Read free ↗" : "Borrow free ↗";
+      actions.appendChild(olLink);
+    }
 
     if (isSafeHttpsUrl(card.link)) {
       const link = document.createElement("a");
@@ -425,6 +617,22 @@
   });
 
   elNewChat.addEventListener("click", resetChat);
+  elSavedBtn.addEventListener("click", openSavedDrawer);
+  elCloseSaved.addEventListener("click", closeSavedDrawer);
+  elSavedBackdrop.addEventListener("click", closeSavedDrawer);
+  elClearSaved.addEventListener("click", () => {
+    savedBooks = [];
+    persistSavedBooks();
+    updateSavedBadge();
+    renderSavedDrawer();
+    syncSaveButtons();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !elSavedDrawer.hidden) {
+      closeSavedDrawer();
+    }
+  });
 
   elToggleFilters.addEventListener("click", () => {
     const isOpen = !elExtraFilters.hidden;
@@ -443,10 +651,18 @@
     elLanguage.value = "";
     elMaxPages.value = "";
     elAvailableOnly.checked = false;
+    elFreeBorrowOnly.checked = false;
     updateFilterBadge();
   });
 
-  for (const field of [elMinYear, elMaxYear, elLanguage, elMaxPages, elAvailableOnly]) {
+  for (const field of [
+    elMinYear,
+    elMaxYear,
+    elLanguage,
+    elMaxPages,
+    elAvailableOnly,
+    elFreeBorrowOnly,
+  ]) {
     field.addEventListener("change", updateFilterBadge);
     field.addEventListener("input", updateFilterBadge);
   }
@@ -460,5 +676,6 @@
 
   updateCharCount();
   updateFilterBadge();
+  updateSavedBadge();
   loadGenres();
 })();

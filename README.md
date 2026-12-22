@@ -7,11 +7,14 @@ See [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) and [ARCHITECTURE.md](./ARCHITECT
 ## Features
 
 - Free-text conversational recommendations with session follow-ups (e.g. *"shorter"*, *"more like #2"*)
-- Two-stage backend-orchestrated LLM pipeline: preference extraction → semantic search → parallel Google Books enrichment → grounded `book_id`-checked explanations
+- Multi-stage backend-orchestrated pipeline: guardrails → **Prompt Guard 2** safety check (`OF4`) → preference extraction → ONNX semantic search → parallel **Google Books** + **Open Library** free-borrow check (`OF1`) → grounded `book_id`-checked explanations
 - Asks at most one clarifying question when a request is too vague or off-topic
-- Optional **OF2** genre quick-pick chips and year, language, length, and availability filters
+- **OF2** genre quick-pick chips and year, language, length, availability, and free-borrow filters
+- **OF3** Saved Books reading list persisted in browser `localStorage` (no account needed)
 - Lightweight ONNX Runtime query embedder (~241 MB RSS, ~281 MB peak, zero PyTorch/pandas at runtime) — fits **Render Free (512 MB RAM)**
 - Built-in rate limiting, per-IP daily limits, global daily cap, input validation, and XSS-safe rendering
+
+See [docs/DEMO_AND_VIVA_GUIDE.md](./docs/DEMO_AND_VIVA_GUIDE.md) for a live demo script and viva Q&A cheat-sheet.
 
 ## Run Locally
 

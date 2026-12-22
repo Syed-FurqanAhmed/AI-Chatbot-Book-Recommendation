@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 AvailabilityStatus = Literal["buy", "ebook", "preview", "unknown"]
+BorrowStatus = Literal["public", "borrowable", "none"]
 
 
 class ChatMessage(BaseModel):
@@ -25,6 +26,7 @@ class ChatFilters(BaseModel):
     language: str | None = Field(default=None, max_length=16)
     max_pages: int | None = Field(default=None, ge=20, le=5000)
     available_only: bool = False
+    free_borrow_only: bool = False
 
 
 class ChatRequest(BaseModel):
@@ -72,6 +74,13 @@ class EnrichmentData(BaseModel):
     page_count: int | None = None
 
 
+class OpenLibraryInfo(BaseModel):
+    """Free-borrow / public-domain status returned by Open Library (OF1)."""
+
+    borrow_status: BorrowStatus = "none"
+    borrow_url: str | None = None
+
+
 class BookExplanation(BaseModel):
     """Single grounded explanation matched back to a retrieved book_id."""
 
@@ -99,6 +108,8 @@ class BookCard(BaseModel):
     published_year: int | None = None
     language: str | None = None
     page_count: int | None = None
+    borrow_status: BorrowStatus = "none"
+    borrow_url: str | None = None
 
 
 class ChatResponse(BaseModel):

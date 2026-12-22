@@ -173,7 +173,8 @@ Preferred: build during the Docker image build, so large binary files are not co
 
 | Service | Purpose | Notes |
 |---|---|---|
-| **Free hosted LLM (open-weights)** | Calls #1 and #2 | Default: Groq running `qwen/qwen3.8-27b` (verified active 19 Dec 2026; `llama-3.3-70b-versatile` unavailable). Fallback configured: `openai/gpt-oss-20b` (or Cerebras/OpenRouter/GitHub Models via env vars). |
+| **Free hosted LLM (open-weights)** | Calls #1 and #2 | Default: Groq running `qwen/qwen3.8-27b` (verified active 19 Dec 2026; `llama-3.3-70b-versatile` unavailable). Fallback configured: `openai/gpt-oss-20b`. Safety check (OF4): `meta-llama/llama-prompt-guard-2-86m` (`app/moderation.py`, fail-open). |
+| **Open Library API** | Free-borrow & public-domain check (OF1) | Parallel async lookup via `openlibrary.org/search.json` (`app/openlibrary.py`), 3s timeout, LRU cache, runs concurrently with Google Books. |
 | **Google Books API** | Links, cover, saleability/ebook status | Use a free API key if needed to avoid shared-quota throttling (**VERIFY** limits). Cache results in memory. 3-second timeout. |
 | **Sentence-embedding model** | Dataset (offline build) and query embeddings (runtime) | Offline index built with `sentence-transformers` (`all-MiniLM-L6-v2`); runtime queries run via lightweight **`onnxruntime` + `tokenizers`** using official `onnx/model.onnx` (no PyTorch/pandas at runtime, fits Render Free 512 MB RAM). |
 

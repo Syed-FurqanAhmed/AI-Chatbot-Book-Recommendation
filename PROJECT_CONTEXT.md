@@ -85,13 +85,13 @@ The core aim is **book recommendation**. Availability/links are a secondary laye
 - **FR9** If nothing fits, say so. **Never invent a book** that is not in the data.
 - **FR10** Public deployment with rate limiting and a daily request cap; API keys only on the server.
 
-### 4.2 Functional requirements — OPTIONAL (only if time remains)
+### 4.2 Functional requirements — OPTIONAL (status updated 22 Dec 2026)
 
-- **OF1** Open Library / Internet Archive free-borrow check
-- **OF2** Genre chips and filters: language, publication year range, length, free-to-borrow only
-- **OF3** Saved-books list in the browser
-- **OF4** Moderation / safety check on user input
-- **OF5** Specific local library or store availability (details never defined; lowest priority)
+- **OF1** Open Library / Internet Archive free-borrow check — **Implemented (`app/openlibrary.py`)**
+- **OF2** Genre chips and filters: language, publication year range, length, free-to-borrow only — **Implemented (`app/main.py`, `static/`)**
+- **OF3** Saved-books list in the browser (`localStorage`) — **Implemented (`static/app.js` drawer)**
+- **OF4** Moderation / safety check on user input (`meta-llama/llama-prompt-guard-2-86m`) — **Implemented (`app/moderation.py`)**
+- **OF5** Specific local library or store availability (details never defined; lowest priority) — *Not implemented*
 
 ### 4.3 Non-functional requirements
 

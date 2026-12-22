@@ -52,6 +52,11 @@ class Settings:
     llm_timeout_s: float
     google_books_api_key: str
     google_books_timeout_s: float
+    open_library_enabled: bool
+    open_library_timeout_s: float
+    moderation_enabled: bool
+    moderation_model: str
+    moderation_threshold: float
     embedding_model: str
     embedding_onnx_file: str
     embedding_cache_dir: Path
@@ -91,6 +96,13 @@ def get_settings() -> Settings:
         llm_timeout_s=_float_env("LLM_TIMEOUT_S", 15.0),
         google_books_api_key=os.getenv("GOOGLE_BOOKS_API_KEY", "").strip(),
         google_books_timeout_s=_float_env("GOOGLE_BOOKS_TIMEOUT_S", 3.0),
+        open_library_enabled=_bool_env("OPEN_LIBRARY_ENABLED", True),
+        open_library_timeout_s=_float_env("OPEN_LIBRARY_TIMEOUT_S", 3.0),
+        moderation_enabled=_bool_env("MODERATION_ENABLED", True),
+        moderation_model=os.getenv(
+            "MODERATION_MODEL", "meta-llama/llama-prompt-guard-2-86m"
+        ).strip(),
+        moderation_threshold=_float_env("MODERATION_THRESHOLD", 0.80),
         embedding_model=os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip(),
         embedding_onnx_file=os.getenv("EMBEDDING_ONNX_FILE", "onnx/model.onnx").strip(),
         embedding_cache_dir=Path(

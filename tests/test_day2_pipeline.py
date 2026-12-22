@@ -75,6 +75,11 @@ def _make_settings(tmp_path: Path) -> Settings:
         llm_timeout_s=5.0,
         google_books_api_key="gb-key",
         google_books_timeout_s=2.0,
+        open_library_enabled=False,
+        open_library_timeout_s=2.0,
+        moderation_enabled=False,
+        moderation_model="meta-llama/llama-prompt-guard-2-86m",
+        moderation_threshold=0.80,
         embedding_model="test",
         embedding_onnx_file="onnx/model.onnx",
         embedding_cache_dir=tmp_path,
@@ -111,7 +116,9 @@ def _setup_mocked_app(
         global_daily_cap=cfg.global_daily_cap,
     )
     app.state.llm_client = llm_client
+    app.state.prompt_guard = None
     app.state.enricher = enricher
+    app.state.open_library = None
     app.state.embedder = embedder
     app.state.book_index = BookIndex(vectors=vectors, books=books)
     app.state.top_genres = ["Fantasy", "Sci-Fi", "Self Help"]

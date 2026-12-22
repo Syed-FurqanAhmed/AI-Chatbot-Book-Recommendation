@@ -23,6 +23,9 @@
       </div>
       <div class="topbar-actions">
         <span class="catalog-pill">9,800 Real Books</span>
+        <button id="saved-btn" class="ghost-btn saved-trigger" type="button" aria-expanded="false" aria-controls="saved-drawer">
+          Saved<span id="saved-count-badge" class="saved-count" hidden>0</span>
+        </button>
         <button id="new-chat-btn" class="ghost-btn" type="button">New chat</button>
       </div>
     </header>
@@ -68,6 +71,10 @@
         <label class="checkbox-field" for="filter-available-only">
           <input id="filter-available-only" type="checkbox" />
           <span>Available / preview only</span>
+        </label>
+        <label class="checkbox-field" for="filter-free-borrow-only">
+          <input id="filter-free-borrow-only" type="checkbox" />
+          <span>Free borrow / public only</span>
         </label>
         <button id="clear-filters-btn" class="text-link-btn" type="button">Clear all</button>
       </div>
@@ -121,10 +128,25 @@
         </div>
       </form>
       <p class="attribution">
-        Catalog data: Best Books (10k) Multi-Genre Data (Kaggle, ishikajohari) · Availability &amp; covers: Google Books API · Anonymous session, no accounts stored.
+        Catalog data: Best Books (10k) Multi-Genre Data (Kaggle, ishikajohari) · Links &amp; covers: Google Books &amp; Open Library · Anonymous session, saved list stored only in your browser.
       </p>
     </footer>
   </div>
+
+  <div id="saved-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="saved-drawer" class="saved-drawer" role="dialog" aria-modal="true" aria-labelledby="saved-drawer-title" hidden>
+    <div class="drawer-header">
+      <div>
+        <h2 id="saved-drawer-title" class="drawer-title">Saved Books</h2>
+        <p class="drawer-subtitle">Stored locally in this browser only</p>
+      </div>
+      <button id="close-saved-btn" class="ghost-btn" type="button" aria-label="Close saved books">Close</button>
+    </div>
+    <div id="saved-list" class="saved-list"></div>
+    <div class="drawer-footer">
+      <button id="clear-saved-btn" class="text-link-btn" type="button">Clear saved list</button>
+    </div>
+  </aside>
 
   <script src="/app.js"></script>
 </body>
