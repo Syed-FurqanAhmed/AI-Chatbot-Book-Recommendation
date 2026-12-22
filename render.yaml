@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: folio-book-chatbot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-render.txt && python scripts/download_model.py
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: LLM_BASE_URL
+        value: "https://api.groq.com/openai/v1"
+      - key: LLM_MODEL
+        value: "qwen/qwen3.8-27b"
+      - key: LLM_FALLBACK_MODEL
+        value: "openai/gpt-oss-20b"
+      - key: LLM_API_KEY
+        sync: false
+      - key: GOOGLE_BOOKS_API_KEY
+        sync: false
+      - key: EMBEDDING_ONNX_FILE
+        value: "onnx/model.onnx"
+      - key: MIN_SIMILARITY_SCORE
+        value: "0.22"
+      - key: RATE_LIMIT_PER_MIN
+        value: "10"
+      - key: RATE_LIMIT_PER_DAY_IP
+        value: "60"
+      - key: GLOBAL_DAILY_CAP
+        value: "500"
+      - key: TRUST_PROXY_HEADERS
+        value: "true"

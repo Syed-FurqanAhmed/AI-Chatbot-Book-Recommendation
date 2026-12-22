@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & local config
+.env
+.env.*
+!.env.example
+
+# Dataset & generated index artifacts
+# vectors.npy (~7.5 MB) and books.json (~10.2 MB) are tracked for Render Free deployment.
+data/*.csv
+data/*.parquet
+!data/README.md
+!data/vectors.npy
+!data/books.json
+
+# Downloaded ONNX runtime cache (fetched at build time by scripts/download_model.py)
+models/
+
+# Local coding-agent tooling
+.agents/
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/

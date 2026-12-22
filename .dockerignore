@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+.git/
+.agents/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+tests/
+*.log
+PROJECT_CONTEXT.md
+ARCHITECTURE.md

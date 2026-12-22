@@ -1,0 +1,22 @@
+[project]
+name = "book-chatbot"
+version = "0.1.0"
+description = "Book Recommendation Chatbot using FastAPI, semantic search, open-weights LLMs, and Google Books."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_configs = true
+ignore_missing_imports = true
