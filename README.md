@@ -15,6 +15,10 @@ See [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) and [ARCHITECTURE.md](./ARCHITECT
 
 ## Run Locally
 
+**One-click launcher (Windows):** double-click [start.bat](./start.bat) (starts the server and opens `http://127.0.0.1:8000` in your browser).
+
+**Or from PowerShell:**
+
 ```powershell
 Set-Location "d:\Codes\book-chatbot"
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
