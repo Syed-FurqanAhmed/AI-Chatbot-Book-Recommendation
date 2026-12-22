@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
-from app.answer import answer_book_question, gather_catalog_context
+from app.answer import answer_book_question, gather_catalog_context, matches_focus_title
 from app.config import Settings, get_settings
 from app.enrich import GoogleBooksEnricher
 from app.explain import explain_recommendations
@@ -333,11 +333,52 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONRes
             messages=messages,
             preferences=preferences,
         )
+        single_book = (
+            context_books[0]
+            if (
+                len(preferences.focus_books) == 1
+                and context_books
+                and matches_focus_title(context_books[0], preferences.focus_books[0])
+            )
+            else None
+        )
+        qa_context = [single_book] if single_book is not None else context_books
+        qa_cards: list[BookCard] = []
+        if single_book is not None:
+            if open_library is not None:
+                gb_map, ol_map = await asyncio.gather(
+                    enricher.enrich_many([single_book]),
+                    open_library.lookup_many([single_book]),
+                )
+            else:
+                gb_map = await enricher.enrich_many([single_book])
+                ol_map = {}
+            gb_info = gb_map.get(single_book.book_id, EnrichmentData())
+            ol_info = ol_map.get(single_book.book_id, OpenLibraryInfo())
+            desc_snippet = " ".join(single_book.description.split())
+            if len(desc_snippet) > 190:
+                desc_snippet = desc_snippet[:187].rstrip() + "…"
+            qa_cards.append(
+                BookCard(
+                    title=single_book.title,
+                    author=single_book.author,
+                    genres=single_book.genres[:4],
+                    why=desc_snippet,
+                    availability=gb_info.availability,
+                    link=gb_info.link,
+                    cover=gb_info.cover,
+                    published_year=gb_info.published_year,
+                    language=gb_info.language,
+                    page_count=gb_info.page_count,
+                    borrow_status=ol_info.borrow_status,
+                    borrow_url=ol_info.borrow_url,
+                )
+            )
         try:
             answer_text = await answer_book_question(
                 llm_client,
                 messages=messages,
-                context_books=context_books,
+                context_books=qa_context,
                 enricher=enricher,
                 open_library=open_library,
             )
@@ -348,7 +389,7 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse | JSONRes
                     error="I'm busy right now — please try again in a moment."
                 ).model_dump(),
             )
-        return ChatResponse(reply=answer_text, clarifying_question=None, cards=[])
+        return ChatResponse(reply=answer_text, clarifying_question=None, cards=qa_cards)
 
     # 3. Retrieve semantically from the local NumPy index (ONNX)
     merged_genres = _merge_genres(selected_genres, preferences.genres)

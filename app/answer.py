@@ -7,7 +7,13 @@ import re
 from collections.abc import Sequence
 
 from app.enrich import GoogleBooksEnricher, _strip_series_suffix
-from app.llm import LLMClient, LLMError, extract_json_object, strip_reasoning_and_fences
+from app.llm import (
+    LLMClient,
+    LLMError,
+    extract_json_object,
+    strip_markdown_formatting,
+    strip_reasoning_and_fences,
+)
 from app.openlibrary import OpenLibraryEnricher
 from app.prompts import BOOK_QA_SYSTEM_PROMPT
 from app.retrieve import BookIndex, TextEmbedder, retrieve_books
@@ -55,6 +61,10 @@ def _find_book_by_title(
         return None
 
     partial_match: BookRecord | None = None
+    best_overlap_book: BookRecord | None = None
+    best_overlap_score = 0.0
+    target_tokens = {tok for tok in re.findall(r"[a-z0-9]+", target_stripped) if len(tok) >= 3}
+
     for book in index.books:
         b_title = book.title.strip().lower()
         b_stripped = _strip_series_suffix(book.title).lower()
@@ -66,7 +76,29 @@ def _find_book_by_title(
             return book
         if partial_match is None and (target_stripped == b_stripped or (len(target_stripped) >= 4 and target_stripped in b_stripped)):
             partial_match = book
-    return partial_match
+
+        if target_tokens:
+            b_tokens = {tok for tok in re.findall(r"[a-z0-9]+", b_stripped) if len(tok) >= 3}
+            if b_tokens:
+                overlap = len(target_tokens & b_tokens) / max(len(target_tokens), 1)
+                if overlap >= 0.75 and overlap > best_overlap_score:
+                    best_overlap_score = overlap
+                    best_overlap_book = book
+
+    return partial_match or best_overlap_book
+
+
+def matches_focus_title(book: BookRecord, target_title: str) -> bool:
+    """Return True if book reasonably matches a requested focus title (series-safe)."""
+    req_tokens = {
+        tok for tok in re.findall(r"[a-z0-9]+", _strip_series_suffix(target_title).lower()) if len(tok) >= 3
+    }
+    book_tokens = {
+        tok for tok in re.findall(r"[a-z0-9]+", _strip_series_suffix(book.title).lower()) if len(tok) >= 3
+    }
+    if not req_tokens or not book_tokens:
+        return False
+    return (len(req_tokens & book_tokens) / len(req_tokens)) >= 0.75
 
 
 def gather_catalog_context(
@@ -182,7 +214,7 @@ def _build_catalog_xml(
 
 def _parse_answer_json(raw: str) -> str:
     data = extract_json_object(raw)
-    answer = str(data.get("answer") or "").strip()
+    answer = strip_markdown_formatting(str(data.get("answer") or ""))
     if not answer:
         raise ValueError("Missing non-empty 'answer' field")
     return answer[:1800]
@@ -228,7 +260,7 @@ async def answer_book_question(
             )
             return _parse_answer_json(repaired)
         except (ValueError, TypeError):
-            fallback = strip_reasoning_and_fences(raw_output or "")
+            fallback = strip_markdown_formatting(strip_reasoning_and_fences(raw_output or ""))
             if fallback:
                 return fallback[:1200]
             return "I couldn't format an answer right now — try rephrasing your book question."

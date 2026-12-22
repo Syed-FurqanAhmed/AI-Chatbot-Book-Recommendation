@@ -293,3 +293,116 @@ def test_chat_endpoint_routes_book_qa_with_empty_cards(tmp_path: Path) -> None:
     assert body["cards"] == []
     assert body["clarifying_question"] is None
     assert "comedic fantasy" in body["reply"]
+
+
+def test_strip_markdown_and_single_book_qa_attaches_card(tmp_path: Path) -> None:
+    from app.answer import matches_focus_title
+    from app.llm import strip_markdown_formatting
+
+    assert (
+        strip_markdown_formatting("Try *Murder on the Orient Express* by **Agatha Christie** (`classic`).")
+        == "Try Murder on the Orient Express by Agatha Christie (classic)."
+    )
+    assert strip_markdown_formatting("- Item one\n- Item two") == "- Item one\n- Item two"
+
+    books = _catalog()
+    assert matches_focus_title(books[0], "Hogfather")
+    assert not matches_focus_title(books[1], "Murder on the Orient Express")
+
+    cfg = Settings(
+        llm_base_url="https://mock.llm/v1",
+        llm_api_key="test-key",
+        llm_model="primary",
+        llm_fallback_base_url="",
+        llm_fallback_api_key="",
+        llm_fallback_model="",
+        llm_timeout_s=5.0,
+        google_books_api_key="",
+        google_books_timeout_s=2.0,
+        open_library_enabled=True,
+        open_library_timeout_s=2.0,
+        moderation_enabled=False,
+        moderation_model="meta-llama/llama-prompt-guard-2-86m",
+        moderation_threshold=0.80,
+        embedding_model="test",
+        embedding_onnx_file="onnx/model.onnx",
+        embedding_cache_dir=tmp_path,
+        data_dir=tmp_path,
+        min_similarity_score=0.20,
+        top_k_candidates=10,
+        top_k_results=5,
+        max_message_chars=500,
+        max_history_messages=8,
+        rate_limit_per_min=10,
+        rate_limit_per_day_ip=20,
+        global_daily_cap=50,
+        trust_proxy_headers=True,
+    )
+    embedder = _QaEmbedder()
+    queue = [
+        json.dumps(
+            {
+                "intent": "book_qa",
+                "search_text": "Atomic Habits by James Clear",
+                "genres": ["Self Help"],
+                "similar_to": None,
+                "focus_books": ["Atomic Habits"],
+                "needs_clarification": False,
+                "clarifying_question": None,
+            }
+        ),
+        json.dumps({"answer": "*Atomic Habits* is a practical guide to building tiny habits."}),
+    ]
+
+    app.state.settings = cfg
+    app.state.rate_limiter = RateLimiter(per_min=10, per_day_ip=20, global_daily_cap=50)
+    app.state.llm_client = LLMClient(
+        base_url=cfg.llm_base_url,
+        api_key=cfg.llm_api_key,
+        model=cfg.llm_model,
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(200, json={"choices": [{"message": {"content": queue.pop(0)}}]})
+        ),
+    )
+    app.state.prompt_guard = None
+    app.state.enricher = GoogleBooksEnricher(
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {
+                            "volumeInfo": {
+                                "title": "Atomic Habits",
+                                "publishedDate": "2018",
+                                "pageCount": 320,
+                                "language": "en",
+                                "infoLink": "https://books.google.com/atomic",
+                            },
+                            "saleInfo": {"saleability": "FOR_SALE", "isEbook": True},
+                        }
+                    ]
+                },
+            )
+        )
+    )
+    app.state.open_library = OpenLibraryEnricher(
+        enabled=True,
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"docs": []})),
+    )
+    app.state.embedder = embedder
+    app.state.book_index = BookIndex(
+        vectors=embedder.encode([f"{b.title} {b.description}" for b in books]),
+        books=books,
+    )
+    app.state.top_genres = ["Self Help"]
+
+    client = TestClient(app)
+    res = client.post("/api/chat", json={"messages": [{"role": "user", "content": "how is atomic habits?"}]})
+    assert res.status_code == 200
+    body = res.json()
+    assert "*" not in body["reply"]
+    assert len(body["cards"]) == 1
+    assert body["cards"][0]["title"] == "Atomic Habits"
+    assert body["cards"][0]["availability"] == "ebook"
+    assert body["cards"][0]["page_count"] == 320

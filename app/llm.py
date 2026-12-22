@@ -15,10 +15,23 @@ logger = logging.getLogger(__name__)
 
 _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL | re.IGNORECASE)
 _CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", flags=re.IGNORECASE)
+_MD_BOLD_RE = re.compile(r"\*\*([^*\n]+)\*\*")
+_MD_ITALIC_RE = re.compile(r"(?<!\w)\*([^*\n]+)\*(?!\w)")
+_MD_UNDERSCORE_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
+_MD_CODE_RE = re.compile(r"`([^`\n]+)`")
 
 
 class LLMError(RuntimeError):
     """Raised when all configured LLM providers fail or return invalid responses."""
+
+
+def strip_markdown_formatting(text: str) -> str:
+    """Strip inline markdown markers (*, **, _, `) for clean plain-text UI rendering."""
+    cleaned = _MD_BOLD_RE.sub(r"\1", text)
+    cleaned = _MD_ITALIC_RE.sub(r"\1", cleaned)
+    cleaned = _MD_UNDERSCORE_RE.sub(r"\1", cleaned)
+    cleaned = _MD_CODE_RE.sub(r"\1", cleaned)
+    return cleaned.strip()
 
 
 @dataclass(frozen=True)

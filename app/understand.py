@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from typing import Literal
 
-from app.llm import LLMClient, LLMError, extract_json_object
+from app.llm import LLMClient, LLMError, extract_json_object, strip_markdown_formatting
 from app.prompts import UNDERSTAND_SYSTEM_PROMPT
 from app.schemas import ChatMessage, ParsedPreferences
 
@@ -65,7 +65,11 @@ def _parse_preferences_json(raw: str) -> ParsedPreferences:
 
     needs_clarification = intent == "clarify"
     raw_q = data.get("clarifying_question")
-    clarifying_question = str(raw_q).strip() if isinstance(raw_q, str) and raw_q.strip() else None
+    clarifying_question = (
+        strip_markdown_formatting(str(raw_q))
+        if isinstance(raw_q, str) and raw_q.strip()
+        else None
+    )
 
     if needs_clarification and not clarifying_question:
         clarifying_question = (
@@ -95,7 +99,7 @@ async def understand_request(
 
     raw_output: str | None = None
     try:
-        raw_output = await llm.chat(prompt_messages, json_mode=True, temperature=0.1, max_tokens=400)
+        raw_output = await llm.chat(prompt_messages, json_mode=True, temperature=0.1, max_tokens=500)
         prefs = _parse_preferences_json(raw_output)
     except (ValueError, TypeError) as parse_exc:
         logger.warning("Understand JSON parse failed (%s); attempting repair retry.", parse_exc)

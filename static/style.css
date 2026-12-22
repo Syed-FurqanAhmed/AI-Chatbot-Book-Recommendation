@@ -593,11 +593,12 @@ body {
 }
 
 .bubble {
-  max-width: 78%;
-  padding: 12px 16px;
+  width: fit-content;
+  max-width: min(640px, 82%);
+  padding: 12px 17px;
   border-radius: 16px;
   font-size: 0.94rem;
-  line-height: 1.55;
+  line-height: 1.58;
   white-space: pre-wrap;
   word-break: break-word;
 }

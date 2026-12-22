@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 
-from app.llm import LLMClient, LLMError, extract_json_object
+from app.llm import LLMClient, LLMError, extract_json_object, strip_markdown_formatting
 from app.prompts import EXPLAIN_SYSTEM_PROMPT
 from app.schemas import BookExplanation, BookRecord, ExplanationBatch, ParsedPreferences
 
@@ -48,7 +48,7 @@ def _fallback_why(book: BookRecord) -> str:
 
 def _parse_explanation_batch(raw: str, allowed_ids: set[int]) -> ExplanationBatch:
     data = extract_json_object(raw)
-    reply = str(data.get("reply") or "").strip()
+    reply = strip_markdown_formatting(str(data.get("reply") or ""))
     raw_items = data.get("explanations")
     valid: list[BookExplanation] = []
     seen_ids: set[int] = set()
@@ -61,7 +61,7 @@ def _parse_explanation_batch(raw: str, allowed_ids: set[int]) -> ExplanationBatc
             raw_why = item.get("why")
             if not isinstance(raw_id, int) or raw_id not in allowed_ids or raw_id in seen_ids:
                 continue
-            why = str(raw_why or "").strip()
+            why = strip_markdown_formatting(str(raw_why or ""))
             if not why:
                 continue
             seen_ids.add(raw_id)
