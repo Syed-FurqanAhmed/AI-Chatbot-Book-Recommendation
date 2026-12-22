@@ -1008,6 +1008,11 @@ body {
   color: var(--ink);
 }
 
+.filter-count[hidden],
+.saved-count[hidden] {
+  display: none;
+}
+
 .filter-count,
 .saved-count {
   display: inline-grid;
