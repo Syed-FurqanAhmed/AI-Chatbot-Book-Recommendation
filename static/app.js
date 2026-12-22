@@ -30,7 +30,11 @@
   const elNewChat = document.getElementById("new-chat-btn");
   const elGenreChips = document.getElementById("genre-chips");
   const elToggleFilters = document.getElementById("toggle-filters-btn");
-  const elExtraFilters = document.getElementById("extra-filters");
+  const elFiltersModal = document.getElementById("filters-modal");
+  const elFiltersBackdrop = document.getElementById("filters-backdrop");
+  const elCloseFilters = document.getElementById("close-filters-btn");
+  const elApplyFilters = document.getElementById("apply-filters-btn");
+  const elActiveFiltersSummary = document.getElementById("active-filters-summary");
   const elFilterBadge = document.getElementById("filter-count-badge");
   const elClearFilters = document.getElementById("clear-filters-btn");
 
@@ -400,6 +404,41 @@
 
     elFilterBadge.hidden = count === 0;
     elFilterBadge.textContent = String(count);
+
+    if (elActiveFiltersSummary) {
+      elActiveFiltersSummary.textContent = "";
+      const labels = [];
+      for (const g of f.genres) labels.push(g);
+      if (f.min_year) labels.push(`From ${f.min_year}`);
+      if (f.max_year) labels.push(`To ${f.max_year}`);
+      if (f.language) labels.push(`Lang: ${f.language.toUpperCase()}`);
+      if (f.max_pages) labels.push(`≤ ${f.max_pages} pp`);
+      if (f.available_only) labels.push("Available only");
+      if (f.free_borrow_only) labels.push("Free borrow");
+
+      elActiveFiltersSummary.hidden = labels.length === 0;
+      for (const text of labels) {
+        const pill = document.createElement("span");
+        pill.className = "active-filter-pill";
+        pill.textContent = text;
+        elActiveFiltersSummary.appendChild(pill);
+      }
+    }
+  }
+
+  function openFiltersModal() {
+    if (!elFiltersModal || !elFiltersBackdrop) return;
+    elFiltersModal.hidden = false;
+    elFiltersBackdrop.hidden = false;
+    elToggleFilters.setAttribute("aria-expanded", "true");
+    if (elCloseFilters) elCloseFilters.focus();
+  }
+
+  function closeFiltersModal() {
+    if (!elFiltersModal || !elFiltersBackdrop) return;
+    elFiltersModal.hidden = true;
+    elFiltersBackdrop.hidden = true;
+    elToggleFilters.setAttribute("aria-expanded", "false");
   }
 
   function renderGenreChips(genres) {
@@ -785,16 +824,16 @@
   }
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !elSavedDrawer.hidden) {
-      closeSavedDrawer();
+    if (event.key === "Escape") {
+      if (elFiltersModal && !elFiltersModal.hidden) closeFiltersModal();
+      if (!elSavedDrawer.hidden) closeSavedDrawer();
     }
   });
 
-  elToggleFilters.addEventListener("click", () => {
-    const isOpen = !elExtraFilters.hidden;
-    elExtraFilters.hidden = isOpen;
-    elToggleFilters.setAttribute("aria-expanded", String(!isOpen));
-  });
+  elToggleFilters.addEventListener("click", openFiltersModal);
+  if (elCloseFilters) elCloseFilters.addEventListener("click", closeFiltersModal);
+  if (elApplyFilters) elApplyFilters.addEventListener("click", closeFiltersModal);
+  if (elFiltersBackdrop) elFiltersBackdrop.addEventListener("click", closeFiltersModal);
 
   elClearFilters.addEventListener("click", () => {
     selectedGenres.clear();

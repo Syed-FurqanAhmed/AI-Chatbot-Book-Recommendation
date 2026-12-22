@@ -80,50 +80,7 @@
       </section>
 
       <div class="composer-area">
-        <div class="chips-bar" aria-label="Genre quick picks">
-          <div id="genre-chips" class="chips-list" role="group" aria-label="Genre filter chips"></div>
-        </div>
-
-        <div id="extra-filters" class="extra-filters" hidden>
-          <div class="filter-field">
-            <label for="filter-min-year">Year from</label>
-            <input id="filter-min-year" type="number" min="1000" max="2100" placeholder="e.g. 2000" inputmode="numeric" />
-          </div>
-          <div class="filter-field">
-            <label for="filter-max-year">Year to</label>
-            <input id="filter-max-year" type="number" min="1000" max="2100" placeholder="e.g. 2025" inputmode="numeric" />
-          </div>
-          <div class="filter-field">
-            <label for="filter-language">Language</label>
-            <select id="filter-language">
-              <option value="">Any language</option>
-              <option value="en">English</option>
-              <option value="fr">French</option>
-              <option value="es">Spanish</option>
-              <option value="de">German</option>
-              <option value="hi">Hindi</option>
-              <option value="ja">Japanese</option>
-            </select>
-          </div>
-          <div class="filter-field">
-            <label for="filter-max-pages">Length</label>
-            <select id="filter-max-pages">
-              <option value="">Any length</option>
-              <option value="250">Short (≤ 250 pp)</option>
-              <option value="450">Medium (≤ 450 pp)</option>
-              <option value="800">Long (≤ 800 pp)</option>
-            </select>
-          </div>
-          <label class="checkbox-field" for="filter-available-only">
-            <input id="filter-available-only" type="checkbox" />
-            <span>Available / preview only</span>
-          </label>
-          <label class="checkbox-field" for="filter-free-borrow-only">
-            <input id="filter-free-borrow-only" type="checkbox" />
-            <span>Free borrow / public only</span>
-          </label>
-          <button id="clear-filters-btn" class="text-link-btn" type="button">Clear all</button>
-        </div>
+        <div id="active-filters-summary" class="active-filters-summary" hidden aria-label="Active filters"></div>
 
         <form id="chat-form" class="composer-card">
           <label class="sr-only" for="chat-input">Ask for a book recommendation or question</label>
@@ -136,7 +93,12 @@
           ></textarea>
           <div class="composer-toolbar">
             <div class="composer-tools">
-              <button id="toggle-filters-btn" class="tool-btn" type="button" aria-expanded="false" aria-controls="extra-filters">
+              <button id="toggle-filters-btn" class="tool-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="filters-modal">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="4" y1="6" x2="20" y2="6"></line>
+                  <line x1="7" y1="12" x2="17" y2="12"></line>
+                  <line x1="10" y1="18" x2="14" y2="18"></line>
+                </svg>
                 <span>Filters</span>
                 <span id="filter-count-badge" class="filter-count" hidden>0</span>
               </button>
@@ -202,6 +164,79 @@
         </ol>
       </section>
     </aside>
+  </div>
+
+  <!-- Centered editorial Filters modal -->
+  <div id="filters-backdrop" class="modal-backdrop" hidden></div>
+  <div id="filters-modal" class="filters-modal" role="dialog" aria-modal="true" aria-labelledby="filters-modal-title" hidden>
+    <div class="modal-header">
+      <div>
+        <p class="side-eyebrow">Refine Results</p>
+        <h2 id="filters-modal-title" class="modal-title">Book Filters</h2>
+      </div>
+      <button id="close-filters-btn" class="modal-close-btn" type="button" aria-label="Close filters">×</button>
+    </div>
+
+    <div id="extra-filters" class="modal-body">
+      <div class="modal-section">
+        <p class="modal-label">Genres <span class="modal-hint">(select up to 5)</span></p>
+        <div id="genre-chips" class="modal-chips-wrap" role="group" aria-label="Genre filter chips"></div>
+      </div>
+
+      <div class="modal-grid">
+        <div class="filter-field">
+          <label for="filter-min-year">Year from</label>
+          <input id="filter-min-year" type="number" min="1000" max="2100" placeholder="e.g. 2000" inputmode="numeric" />
+        </div>
+        <div class="filter-field">
+          <label for="filter-max-year">Year to</label>
+          <input id="filter-max-year" type="number" min="1000" max="2100" placeholder="e.g. 2025" inputmode="numeric" />
+        </div>
+        <div class="filter-field">
+          <label for="filter-language">Language</label>
+          <select id="filter-language">
+            <option value="">Any language</option>
+            <option value="en">English</option>
+            <option value="fr">French</option>
+            <option value="es">Spanish</option>
+            <option value="de">German</option>
+            <option value="hi">Hindi</option>
+            <option value="ja">Japanese</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filter-max-pages">Length</label>
+          <select id="filter-max-pages">
+            <option value="">Any length</option>
+            <option value="250">Short (≤ 250 pp)</option>
+            <option value="450">Medium (≤ 450 pp)</option>
+            <option value="800">Long (≤ 800 pp)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-toggles">
+        <label class="toggle-card" for="filter-available-only">
+          <input id="filter-available-only" type="checkbox" />
+          <span>
+            <strong>Available / preview only</strong>
+            <small>Hide books without Google Books preview or buy status</small>
+          </span>
+        </label>
+        <label class="toggle-card" for="filter-free-borrow-only">
+          <input id="filter-free-borrow-only" type="checkbox" />
+          <span>
+            <strong>Free borrow / public only</strong>
+            <small>Only books readable or borrowable on Open Library</small>
+          </span>
+        </label>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button id="clear-filters-btn" class="text-link-btn modal-clear" type="button">Clear all</button>
+      <button id="apply-filters-btn" class="send-btn" type="button">Apply filters</button>
+    </div>
   </div>
 
   <!-- Slide-over Saved Books drawer (kept for mobile access & accessibility) -->
